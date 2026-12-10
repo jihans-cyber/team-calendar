@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>저스틴-팀바-레이크</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{--bg:#f4f5fb;--card:#fff;--ink:#16181d;--sub:#6b7280;--line:#e6e8f0;--brand:#6d28d9;--brand2:#4f46e5;--lunch:#fb923c;--dinner:#6d28d9;--soft:#f5f3ff}
+*{box-sizing:border-box}
+body{margin:0;font-family:Pretendard,system-ui,-apple-system,"Malgun Gothic",sans-serif;background:radial-gradient(1200px 500px at 10% -10%,#ede9fe,transparent),var(--bg);color:var(--ink);font-size:15px;line-height:1.5;min-height:100vh}
+.wrap{max-width:960px;margin:0 auto;padding:24px 14px 60px}
+h1{font-family:"궁서","Gungsuh","GungsuhChe","궁서체",serif;font-size:30px;font-weight:700;margin:8px 0 6px;background:linear-gradient(135deg,#6d28d9,#2563eb);-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{color:var(--sub);margin:0 0 18px;font-size:14px}
+h2{font-size:16px;font-weight:700;color:#2e1065;margin:0 0 12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:22px;margin-bottom:16px;box-shadow:0 1px 2px rgba(16,24,40,.04),0 8px 24px -12px rgba(76,29,149,.12)}
+.hidden{display:none!important}
+input[type=text],select{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;font:inherit;background:#fff}
+input[type=text]:focus,select:focus{outline:none;border-color:#a78bfa;box-shadow:0 0 0 4px #ede9fe}
+button{font:inherit;font-weight:600;padding:9px 14px;border-radius:10px;border:1px solid var(--line);background:#fff;color:#374151;cursor:pointer;transition:all .15s}
+button:hover:not(:disabled){border-color:#c4b5fd;background:var(--soft)}
+button:disabled{opacity:.5;cursor:default}
+button.primary{background:linear-gradient(135deg,var(--brand),var(--brand2));color:#fff;border-color:transparent;box-shadow:0 6px 16px -6px rgba(79,70,229,.6)}
+button.primary:hover:not(:disabled){filter:brightness(1.06);background:linear-gradient(135deg,var(--brand),var(--brand2))}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media(max-width:600px){.grid2{grid-template-columns:1fr}}
+.cal-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.cal-head strong{font-size:18px}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.dow{text-align:center;font-size:12px;color:var(--sub);padding:4px 0}
+.day{min-height:74px;border:1px solid var(--line);border-radius:12px;padding:6px;cursor:pointer;background:#fff;text-align:left;transition:all .15s;user-select:none}
+.day:hover{border-color:#c4b5fd;transform:translateY(-1px);box-shadow:0 4px 10px -6px rgba(76,29,149,.4)}
+.day.out{visibility:hidden}
+.day.on{background:var(--soft);border-color:var(--brand);box-shadow:0 0 0 2px #c4b5fd inset}
+.day .n{font-size:13px;font-weight:700}
+.day.sun .n{color:#dc2626}.day.sat .n{color:#2563eb}
+.chips{display:flex;flex-direction:column;gap:3px;margin-top:4px}
+.chip{font-size:11px;font-weight:600;padding:2px 6px;border-radius:999px;color:#fff;cursor:pointer;white-space:nowrap}
+.chip.l{background:var(--lunch)}.chip.d{background:var(--dinner)}
+.chip.off{background:#e5e7eb;color:#374151}
+.note{font-size:13px;color:var(--sub)}
+.err{color:#b91c1c}
+#status{font-size:13px;color:var(--sub);min-height:18px;margin-bottom:8px}
+.winner{display:inline-block;font-size:15px;font-weight:700;color:#065f46;background:#d1fae5;padding:8px 14px;border-radius:999px;margin:0 0 10px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-size:12px;color:var(--sub);font-weight:600}
+tr.best td{background:#ecfdf5}
+.tag{display:inline-block;background:var(--soft);color:#3730a3;border-radius:999px;padding:3px 10px;margin:2px;font-size:13px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>저스틴-팀바-레이크</h1>
+<p class="sub">소속 조와 이름을 입력하면 조 전용 캘린더가 열립니다. 가능한 날짜와 시간대를 여러 개 체크해 저장하세요.</p>
+<div id="status"></div>
+
+<!-- 입장 화면 -->
+<div id="gate" class="card hidden">
+  <h2>입장하기</h2>
+  <div class="grid2">
+    <select id="g-group"></select>
+    <input type="text" id="g-name" placeholder="이름">
+  </div>
+  <div style="height:12px"></div>
+  <button class="primary" id="g-enter">캘린더 열기</button>
+</div>
+
+<!-- 조 캘린더 화면 -->
+<div id="app" class="hidden">
+  <div class="card">
+    <div class="row" style="justify-content:space-between;margin-bottom:12px">
+      <div><span class="tag" id="who"></span></div>
+      <button id="switch">다른 사람으로 입장</button>
+    </div>
+    <h2>가능한 날짜와 시간대를 체크해 주세요</h2>
+    <p class="note" style="margin:-4px 0 14px">날짜를 누르면 점심·저녁이 함께 켜지고, 칩을 누르면 시간대를 하나씩 고를 수 있습니다. 칩의 숫자는 지금까지 가능하다고 답한 인원입니다.</p>
+    <div class="cal-head"><button id="prev">‹</button><strong id="mon"></strong><button id="next">›</button></div>
+    <div class="cal" id="cal"></div>
+    <div class="row" style="margin-top:16px">
+      <button class="primary" id="save">내 응답 저장</button>
+      <button id="clear">내 응답 지우기</button>
+      <span class="note" id="msg"></span>
+      <span class="note" id="mytotal" style="margin-left:auto;font-weight:700;color:#4c1d95"></span>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>조 현황</h2>
+    <div id="summary"></div>
+  </div>
+</div>
+</div>
+
+<script>
+/* ===== 설정: Supabase 프로젝트 값으로 바꾸세요 ===== */
+const SUPABASE_URL='https://YOUR-PROJECT.supabase.co';
+const SUPABASE_ANON_KEY='YOUR-ANON-KEY';
+/* ================================================= */
+
+const DOW=['일','월','화','수','목','금','토'];
+const SHORT={l:'점심',d:'저녁'};
+const TIME={l:'점심 12:00~13:00',d:'저녁 18:00~19:30'};
+const PRICE={l:30000,d:70000};
+const won=n=>n.toLocaleString('ko-KR')+'원';
+const $=id=>document.getElementById(id);
+const pad=n=>String(n).padStart(2,'0');
+const key=(y,m,d)=>`${y}-${pad(m+1)}-${pad(d)}`;
+const fmt=s=>{const [y,m,d]=s.split('-').map(Number);return `${m}/${d}(${DOW[new Date(y,m-1,d).getDay()]})`;};
+const LS='tb-me';
+const GROUPS=Array.from({length:30},(_,i)=>`${i+1}조`);
+
+const sb=supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+let me=null, mySlots=[], myLoaded=false, dirty=false, responses={}, channel=null, autoTimer=null, clearArmed=false;
+const today=new Date();
+let M={y:today.getFullYear(),m:today.getMonth()};
+const ridOf=(g,n)=>g+'__'+n;
+
+function status(t,err){const s=$('status');s.textContent=t;s.className=err?'err':'';}
+
+// ---------- 입장 ----------
+$('g-group').innerHTML='<option value="">조 선택</option>'+GROUPS.map(g=>`<option value="${g}">${g}</option>`).join('');
+$('g-enter').onclick=()=>{
+  const g=$('g-group').value, n=$('g-name').value.trim();
+  if(!g||!n){ status('조와 이름을 모두 입력해 주세요.',true); return; }
+  status(''); enter(g,n);
+};
+$('g-name').onkeydown=e=>{if(e.key==='Enter')$('g-enter').click();};
+$('switch').onclick=()=>{
+  localStorage.removeItem(LS);
+  if(channel){ sb.removeChannel(channel); channel=null; }
+  me=null; mySlots=[]; myLoaded=false; responses={};
+  $('app').classList.add('hidden'); $('gate').classList.remove('hidden'); status('');
+};
+
+async function enter(group,name){
+  me={group,name};
+  localStorage.setItem(LS,JSON.stringify(me));
+  $('gate').classList.add('hidden'); $('app').classList.remove('hidden');
+  $('who').textContent=`${group} · ${name}`;
+  mySlots=[]; myLoaded=false; dirty=false; $('msg').textContent='';
+  renderApp();
+  try{
+    const {data,error}=await sb.from('responses').select('slots').eq('id',ridOf(group,name)).maybeSingle();
+    if(error) throw error;
+    const saved=(data&&data.slots)||[];
+    mySlots=dirty?[...new Set([...saved,...mySlots])]:saved;
+    myLoaded=true;
+  }catch(e){ status('내 응답을 불러오지 못했습니다. 새로고침해 주세요.',true); }
+  await refreshGroup();
+  subscribe();
+  renderApp();
+}
+
+async function refreshGroup(){
+  if(!me) return;
+  try{
+    const {data,error}=await sb.from('responses').select('name,slots').eq('group_name',me.group);
+    if(error) throw error;
+    responses={};
+    (data||[]).forEach(r=>{responses[r.name]=r.slots||[];});
+    renderApp();
+  }catch(e){ status('조 응답을 불러오지 못했습니다.',true); }
+}
+
+function subscribe(){
+  if(channel) sb.removeChannel(channel);
+  channel=sb.channel('responses-'+Date.now())
+    .on('postgres_changes',{event:'*',schema:'public',table:'responses'},()=>refreshGroup())
+    .subscribe();
+}
+
+// ---------- 캘린더 ----------
+function countsOf(){
+  const c={};
+  Object.values(responses).forEach(sl=>sl.forEach(s=>{c[s]=(c[s]||0)+1;}));
+  return c;
+}
+function renderApp(){
+  if(!me) return;
+  $('mon').textContent=`${M.y}년 ${M.m+1}월`;
+  const counts=countsOf();
+  let h=DOW.map((d,i)=>`<div class="dow" style="${i==0?'color:#dc2626':i==6?'color:#2563eb':''}">${d}</div>`).join('');
+  const first=new Date(M.y,M.m,1).getDay();
+  const days=new Date(M.y,M.m+1,0).getDate();
+  for(let i=0;i<first;i++) h+=`<div class="day out"></div>`;
+  for(let d=1;d<=days;d++){
+    const k=key(M.y,M.m,d), dow=new Date(M.y,M.m,d).getDay();
+    const on=mySlots.some(s=>s.startsWith(k+'|'));
+    h+=`<div class="day ${on?'on':''} ${dow==0?'sun':dow==6?'sat':''}" data-k="${k}">
+      <div class="n">${d}</div>
+      <div class="chips">${['l','d'].map(m=>{const s=k+'|'+m;return `<span class="chip ${mySlots.includes(s)?m:'off'}" data-s="${s}">${SHORT[m]} ${counts[s]||0}</span>`;}).join('')}</div>
+    </div>`;
+  }
+  $('cal').innerHTML=h;
+  const myTotal=mySlots.reduce((sum,s)=>sum+(PRICE[s.split('|')[1]]||0),0);
+  $('mytotal').textContent=`내 선택 예상 식비 ${won(myTotal)}`;
+  renderSummary(counts);
+}
+
+$('cal').onclick=e=>{
+  const chip=e.target.closest('[data-s]');
+  if(chip){ toggleSlots([chip.dataset.s]); return; }
+  const day=e.target.closest('.day[data-k]');
+  if(day){ const k=day.dataset.k; toggleSlots([k+'|l',k+'|d']); }
+};
+function toggleSlots(list){
+  if(!me) return;
+  const on=list.some(s=>mySlots.includes(s));
+  mySlots=on?mySlots.filter(x=>!list.includes(x)):[...new Set([...mySlots,...list])];
+  dirty=true;
+  renderApp();
+  scheduleSave();
+}
+function scheduleSave(){
+  clearTimeout(autoTimer);
+  $('msg').textContent='변경 내용 자동 저장 중…';
+  autoTimer=setTimeout(()=>saveNow(true),500);
+}
+$('prev').onclick=()=>{M.m--;if(M.m<0){M.m=11;M.y--;}renderApp();};
+$('next').onclick=()=>{M.m++;if(M.m>11){M.m=0;M.y++;}renderApp();};
+
+// ---------- 저장 / 지우기 ----------
+async function writeMine(slots){
+  return sb.from('responses').upsert({id:ridOf(me.group,me.name),group_name:me.group,name:me.name,slots,updated_at:Date.now()});
+}
+async function saveNow(silent){
+  clearTimeout(autoTimer);
+  if(!me) return;
+  if(!myLoaded){ $('msg').textContent='내 응답을 먼저 불러와 주세요. 새로고침해 주세요.'; return; }
+  $('save').disabled=true; $('msg').textContent='저장 중…';
+  const {error}=await writeMine(mySlots);
+  if(error){ $('msg').textContent='저장에 실패했습니다. 다시 시도해 주세요.'; }
+  else { dirty=false; $('msg').textContent=silent?'자동 저장됨':'저장되었습니다'; }
+  $('save').disabled=false;
+  refreshGroup();
+}
+$('save').onclick=()=>saveNow(false);
+
+$('clear').onclick=async()=>{
+  if(!me) return;
+  if(!myLoaded){ $('msg').textContent='내 응답을 먼저 불러와 주세요. 새로고침해 주세요.'; return; }
+  if(!clearArmed){
+    clearArmed=true;
+    $('clear').textContent='정말 지우기';
+    $('msg').textContent='한 번 더 누르면 내 응답이 지워집니다';
+    setTimeout(()=>{clearArmed=false;$('clear').textContent='내 응답 지우기';},4000);
+    return;
+  }
+  clearArmed=false; $('clear').textContent='내 응답 지우기';
+  clearTimeout(autoTimer);
+  const prev=mySlots;
+  mySlots=[];
+  $('clear').disabled=true; $('msg').textContent='지우는 중…';
+  const {error}=await writeMine([]);
+  if(error){ mySlots=prev; $('msg').textContent='지우기에 실패했습니다. 다시 시도해 주세요.'; }
+  else { dirty=false; $('msg').textContent='응답을 지웠습니다'; }
+  $('clear').disabled=false;
+  renderApp();
+  refreshGroup();
+};
+
+// ---------- 조 현황 ----------
+function renderSummary(counts){
+  const names=Object.keys(responses);
+  if(!names.length){ $('summary').innerHTML='<span class="note">아직 응답한 조원이 없습니다.</span>'; return; }
+  const slots=Object.keys(counts).sort((a,b)=>counts[b]-counts[a]||(a.split('|')[1]==='d'?0:1)-(b.split('|')[1]==='d'?0:1)||a.localeCompare(b));
+  const max=slots.length?counts[slots[0]]:0;
+  const top=slots.filter(s=>counts[s]===max);
+  let h=`<p><span class="winner">가장 많이 가능한 시간: ${top.map(s=>{const [d,m]=s.split('|');return fmt(d)+' '+SHORT[m];}).join(', ')} (${max}명)</span></p>
+    <p class="note">응답 ${names.length}명 · 동점이면 저녁을 먼저, 그다음 이른 날짜 순으로 보입니다.</p>
+    <table><tr><th>날짜</th><th>시간대</th><th>가능</th><th>예상 금액</th><th>명단</th></tr>`;
+  slots.forEach(s=>{
+    const [d,m]=s.split('|');
+    const who=names.filter(n=>(responses[n]||[]).includes(s));
+    h+=`<tr class="${counts[s]===max?'best':''}"><td>${fmt(d)}</td><td>${TIME[m]}</td><td>${counts[s]}명</td><td><b>${won(counts[s]*PRICE[m])}</b><div class="note">1인 ${won(PRICE[m])}</div></td><td>${who.join(', ')}</td></tr>`;
+  });
+  h+='</table>';
+  $('summary').innerHTML=h;
+}
+
+// ---------- 시작 ----------
+(async function init(){
+  if(SUPABASE_URL.includes('YOUR-PROJECT')){ status('index.html 상단의 SUPABASE_URL과 ANON_KEY를 먼저 입력해 주세요.',true); }
+  const saved=JSON.parse(localStorage.getItem(LS)||'null');
+  if(saved&&GROUPS.includes(saved.group)&&saved.name){ enter(saved.group,saved.name); }
+  else { $('gate').classList.remove('hidden'); }
+})();
+</script>
+</body>
+</html>
